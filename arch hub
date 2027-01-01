@@ -1,0 +1,423 @@
+-- arch (Rivals) — freeze-fixed full build
+if not game:IsLoaded() then game.Loaded:Wait() end
+if getgenv()._ARCH_LOADED then return end
+getgenv()._ARCH_LOADED = true
+
+-- Key (replace with your key)
+script_key = "script_key [your_key]"
+getgenv().script_key = script_key
+
+
+
+pcall(function()
+    for _, c in ipairs(getgenv().NE_Conns or {}) do pcall(function() c:Disconnect() end) end
+end)
+getgenv().NE_Conns = {}
+
+-- destroy old guis
+pcall(function()
+    local cg = game:GetService("CoreGui")
+    for _, n in ipairs({"NemesisCrosshair", "NE_Crosshair", "NE_WM", "NE_CH", "NemesisToggleUI", "NE_ToggleUI"}) do
+        local o = cg:FindFirstChild(n)
+        if o then o:Destroy() end
+    end
+end)
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+local LP = Players.LocalPlayer
+local Cam = workspace.CurrentCamera
+
+-- live config (updated by UI callbacks — this is why toggles work)
+local cfg = {
+    fly = false, flySpeed = 50,
+    testFeature = false,  -- set true only if you want it ON when script loads,
+    walkspeed = false, walkspeedValue = 24,
+    jumppower = false, jumppowerValue = 50,
+    noclip = false,
+    velocity = false, velocitySpeed = 50,
+    infiniteJump = false, doubleJump = false, bhop = false,
+    glide = false, glideSpeed = 280,
+    godmode = false, thirdPerson = false, thirdDist = 10,
+    spinbot = false, spinbotSpeed = 100,
+    aimbot = false, aimbotFov = 120, aimbotSmooth = 0.2,
+    silent = false, silentFov = 150, silentChance = 100, silentPred = true,
+    silentBackshoot = false, silentAntiKatana = false, silentPart = "Head",
+    silentShowFov = false, silentFovRadius = 120,
+    ragebot = false, rageAuto = true, rageFov = 360, rageRange = 1100, rageRate = 0.08, ragePred = true, ragePredStr = 1.8, ragePredExtra = true,
+    rageTeleport = false, rageTPDelay = 0.7, voidSpam = false, voidSpamY = -500,
+    lead = 400, wallbang = false, stickyTarget = false, headOnly = true,
+    projectileMimic = false, antiProjectile = false, projectileV3 = false, projectileV4 = false,
+    bowCombat = false, bowFov = 200, bowRange = 700, bowLead = 400, bowAuto = false,
+    norecoil = false, nospread = false, rapidfire = false, rapidfireValue = -30,
+    fastReload = false, fastEquip = false, instantAim = false,
+    noMuzzle = false, noTracer = false, noFireSound = false,
+    daggerBypass = false, slingBypass = false, bowBypass = false,
+    shootAttempt = false, shootAttemptRate = 0.05,
+    trigger = false, triggerFov = 20, triggerDelay = 0.03,
+    antiAim = false, aaPitch = 0, aaYaw = 0,
+    orbit = false, orbitSpeed = 90, orbitRadius = 8, orbitHeight = 0,
+    hitboxExp = false, hitboxSize = 5,
+    fakePos = false, walkUnderground = false, fakePosY = 2.8,
+    fakePosPanic = false, panicV2 = false, panicV3 = false, panicXMin = 7, panicXMax = 7, panicY = 0, fakePosSky = false, fakePosRandom = false,
+    customShootSound = false, shootSoundId = "rbxassetid://9113826145",
+    oobCheck = false,
+    oobFake = false, oobFakeDist = 900,
+    velocityDesync = false,
+    doubleJump = false, infJump = false, autoSprint = false,
+    -- void system (old nemesis style)
+    voidEnabled = false,
+    riotBypass15 = false, riotBypass20 = false, riotBypass12 = false, riotSpin = 720, riotTrackDist = 3, riotXZJitter = 30, riotYJitter = 8, riotSpread = 300, voidMode = "Unhittability", voidDirection = "Random",
+    voidX = 10000000, voidY = 10000000, voidZ = 10000000,
+    voidPattern = "random",
+    voidAxisX = false, voidAxisY = false, voidAxisZ = false, voidSmooth = false,
+    voidSpamEnabled = false, voidSpamInterval = 16, voidSpamBurst = 5,
+    voidSpamXp = 10000000, voidSpamXm = 10000000, voidSpamYp = 10000000, voidSpamYm = 10000000,
+    voidSpamZp = 10000000, voidSpamZm = 10000000,
+    -- evasion
+    evasion = false, evasionPower = 30, evasionBlink = false,
+    evasionRange = 80, evasionSpeed = 60, evasionGhost = false, evasionGap = 150,
+
+    esp = false, espChams = false, espBox = false, espName = true, espDist = true, espHealth = true,
+    fullbright = false, noFog = false,
+    crosshair = false, crossRainbow = true, crossTextOn = true, crossText = "early access",
+    crossSize = 12, crossGap = 6, crossRotate = false, crossRotateSpeed = 120,
+    crossPulse = false, crossPulseSpeed = 2, crossPulseAmount = 4,
+    crossOutline = true, crossThick = 3, crossOutThick = 5,
+    crossR = 0, crossG = 255, crossB = 80,
+    customMouse = true, mouseSize = 20, mouseRainbow = false, mouseR = 120, mouseG = 160, mouseB = 215, mouseDot = true,
+    wm = false, wmFps = true, wmText = "early access script",
+    wmEdition = "Early Access",
+    wmColorMode = "Rainbow",
+    wmColorR = 90, wmColorG = 180, wmColorB = 255,
+    wmBadge = "NE",
+    antiafk = true, acBypass = false,
+    -- world
+    fullbright = false, noFog = false,
+    worldAmbient = false, worldBrightness = false, worldClock = false,
+    colorCorrect = false, ccSaturation = 0.3, ccContrast = 0, ccBrightness = 0,
+    atmosphere = false, atmHaze = 10, atmDensity = 0.5, atmGlare = 0.5,
+    skyboxEnabled = false, skyboxName = "Afternoon",
+    weatherEnabled = false, weatherType = "Heavy Rain",
+    bloomEnabled = false, bloomIntensity = 0.4, bloomSize = 6, bloomThreshold = 1,
+    sunRays = false, sunIntensity = 0.25, sunSpread = 1,
+    fovChanger = false, fovValue = 85,
+    antiFlash = false, aspectRatio = false, aspectX = 1, aspectY = 0.83,
+    -- silent extra
+    silentVisualize = false, silentOutline = true, silentFill = false,
+silentVisualize = false, silentOutline = true, silentFillColor = "#000000",
+silentLerp = 1, silentMovingRot = false,
+silentManipulation = false, silentClosestPart = false,
+-- SKIN CHANGER
+skinChanger = false,
+selectedWeapon = "Katana",
+selectedSkin = "Default",
+
+}
+
+local function bind(c)
+    table.insert(getgenv().NE_Conns, c)
+    return c
+end
+
+local Library, ThemeManager, SaveManager
+local libOk, libErr = pcall(function()
+    Library = loadstring(game:HttpGet('https://raw.githubusercontent.com/visnoukkk/Creep.cc/refs/heads/main/Source.lua'))()
+    ThemeManager = loadstring(game:HttpGet('https://raw.githubusercontent.com/visnoukkk/Creep.cc/refs/heads/main/addons/ThemeManager.lua'))()
+    SaveManager = loadstring(game:HttpGet('https://raw.githubusercontent.com/visnoukkk/Creep.cc/refs/heads/main/addons/SaveManager.lua'))()
+end)
+if not libOk or not Library then
+    warn("[ARCH] UI lib failed to load")
+    return
+end
+
+pcall(function() UIS.ModalEnabled = false end)
+
+pcall(function()
+    Library.ShowToggleButton = true
+    Library.ToggleKeybind = Enum.KeyCode.RightControl
+end)
+
+local Window = Library:CreateWindow({
+    Title = "ARCH — .gg/gbPW3Kkh4Z",
+    Center = true,
+    AutoShow = true,
+    Resizable = true,
+    ShowCustomCursor = false,
+    TabPadding = 2,
+    Position = UDim2.fromOffset(20, 40),
+    Size = UDim2.fromOffset(580, 420),
+})
+
+-- destroy the custom NE square button if it exists from older runs
+task.spawn(function()
+    task.wait(0.5)
+    pcall(function()
+        local cg = game:GetService("CoreGui")
+        local o = cg:FindFirstChild("NE_MenuBtn")
+        if o then o:Destroy() end
+    end)
+end)
+
+
+
+local Tabs = {
+    Combat = Window:AddTab("Main"),
+    Character = Window:AddTab("Character"),
+    Visuals = Window:AddTab("Visuals"),
+    World = Window:AddTab("World"),
+    Movement = Window:AddTab("Movement"),
+    FakePosition = Window:AddTab("FakePos"),
+    Misc = Window:AddTab("Misc"),
+    Bypasses = Window:AddTab("Bypass"),
+    Settings = Window:AddTab("Settings"),
+}
+-- keep Riot UI reachable under Bypasses if referenced
+Tabs.Riot = Tabs.Bypasses
+Tabs.Aggression = Tabs.Combat
+Tabs.Defense = Tabs.FakePosition
+
+
+local function T(box, id, text, default, key)
+    box:AddToggle(id, {
+        Text = text,
+        Default = default,
+        Callback = function(v) cfg[key] = v and true or false end,
+    })
+end
+local function S(box, id, text, default, min, max, round, key)
+    box:AddSlider(id, {
+        Text = text,
+        Default = default,
+        Min = min,
+        Max = max,
+        Rounding = round or 0,
+        Callback = function(v) cfg[key] = v end,
+    })
+end
+
+-- ===== COMBAT =====
+local Aim = Tabs.Combat:AddLeftGroupbox("Aimbot")
+T(Aim, "aimbot_toggle", "Aimbot", false, "aimbot")
+S(Aim, "aimbot_radius", "FOV", 120, 10, 500, 0, "aimbotFov")
+S(Aim, "aimbot_smoothing", "Smoothing", 0.2, 0.01, 1, 2, "aimbotSmooth")
+
+local Sil = Tabs.Combat:AddRightGroupbox("Silent Aim")
+T(Sil, "silent_toggle", "Enable", false, "silent")
+T(Sil, "silent_backshoot", "Backshoot", false, "silentBackshoot")
+T(Sil, "silent_antikatana", "Anti Katana", false, "silentAntiKatana")
+S(Sil, "silent_hitchance", "Hit Chance", 100, 1, 100, 0, "silentChance")
+Sil:AddDropdown("silent_part", {
+    Text = "Hit Part", Default = 1, Values = {"Head", "HumanoidRootPart"},
+    Callback = function(v) cfg.silentPart = tostring(v) end,
+})
+T(Sil, "silent_prediction", "Prediction", true, "silentPred")
+S(Sil, "silent_radius", "FOV Radius", 150, 10, 600, 0, "silentFov")
+T(Sil, "silent_showfov", "Show FOV", false, "silentShowFov")
+T(Sil, "silent_vis", "Visualize", false, "silentVisualize")
+T(Sil, "silent_outline", "Outline", true, "silentOutline")
+T(Sil, "silent_fill", "Fill", false, "silentFill")
+T(Sil, "silent_manip", "Manipulation", false, "silentManipulation")
+T(Sil, "silent_closest", "Closest Part", false, "silentClosestPart")
+S(Sil, "silent_lerp", "Lerp", 1, 0.1, 5, 1, "silentLerp")
+T(Sil, "silent_movrot", "Moving Rotation", false, "silentMovingRot")
+
+local Rage = Tabs.Combat:AddLeftGroupbox("Ragebot")
+T(Rage, "ragebot_enabled", "Ragebot", false, "ragebot")
+T(Rage, "projectile_mimic", "Projectile Mimic", false, "projectileMimic")
+T(Rage, "projectile_v3", "Projectile V3", false, "projectileV3")
+T(Rage, "projectile_v4", "Projectile V4 (Shoots)", false, "projectileV4")
+T(Rage, "anti_projectile", "Anti Projectile", false, "antiProjectile")
+T(Rage, "ragebot_autofire", "Auto Fire", true, "rageAuto")
+T(Rage, "rage_teleport", "Teleport Behind", false, "rageTeleport")
+T(Rage, "rage_voidspam", "Void Spam", false, "voidSpam")
+S(Rage, "rage_voidy", "Void Y", -500, -2000, -50, 0, "voidSpamY")
+S(Rage, "rage_tpdelay", "TP Delay", 0.7, 0.2, 2, 1, "rageTPDelay")
+S(Rage, "ragebot_fov", "FOV", 360, 30, 600, 0, "rageFov")
+S(Rage, "ragebot_range", "Range", 1100, 50, 2000, 0, "rageRange")
+S(Rage, "ragebot_firerate", "Fire Rate", 0.05, 0.03, 0.4, 2, "rageRate")
+T(Rage, "ragebot_prediction", "Prediction", true, "ragePred")
+T(Rage, "ragebot_predextra", "Anti-Cheat Pred (UE/KH/Sleepy)", true, "ragePredExtra")
+S(Rage, "ragebot_predstr", "Prediction Strength", 1.8, 0.5, 5, 1, "ragePredStr")
+S(Rage, "combat_lead", "Lead Strength", 400, 50, 1000, 0, "lead")
+Rage:AddLabel("Prediction guesses where they move")
+T(Rage, "wallbang", "Wallbang", false, "wallbang")
+T(Rage, "sticky_target", "Sticky Target", false, "stickyTarget")
+T(Rage, "head_only", "Head Only", true, "headOnly")
+
+local Gun = Tabs.Combat:AddRightGroupbox("Gun")
+T(Gun, "gun_rapidfire", "Rapid Fire", false, "rapidfire")
+S(Gun, "gun_rapidval", "Rapid Fire Value", -30, -30, 0, 0, "rapidfireValue")
+T(Gun, "gun_nospread", "No Spread", false, "nospread")
+T(Gun, "gun_norecoil", "No Recoil", false, "norecoil")
+T(Gun, "gun_fastreload", "Fast Reload", false, "fastReload")
+T(Gun, "gun_fastequip", "Fast Equip", false, "fastEquip")
+T(Gun, "gun_instantaim", "Instant Aim", false, "instantAim")
+T(Gun, "gun_nomuzzle", "No Muzzle Flash", false, "noMuzzle")
+T(Gun, "gun_notracer", "No Bullet Tracer", false, "noTracer")
+T(Gun, "gun_nosound", "No Fire Sound", false, "noFireSound")
+T(Gun, "gun_customsound", "Custom Shoot Sound", false, "customShootSound")
+Gun:AddInput("gun_soundid", {
+    Text = "Sound ID", Default = "rbxassetid://9113826145", Placeholder = "rbxassetid://...",
+    Callback = function(v) cfg.shootSoundId = tostring(v or "") end,
+})
+T(Gun, "gun_shootattempt", "Shoot Attempt", false, "shootAttempt")
+
+local Bow = Tabs.Combat:AddLeftGroupbox("Bow Combat")
+T(Bow, "bow_combat", "Enable Bow Combat", false, "bowCombat")
+S(Bow, "bow_fov", "FOV", 200, 20, 360, 0, "bowFov")
+S(Bow, "bow_range", "Range", 700, 50, 1500, 0, "bowRange")
+S(Bow, "bow_lead", "Arrow Lead", 400, 50, 1000, 0, "bowLead")
+T(Bow, "bow_auto", "Auto Fire", false, "bowAuto")
+
+local Trig = Tabs.Combat:AddRightGroupbox("Triggerbot")
+T(Trig, "trigger_toggle", "Triggerbot", false, "trigger")
+S(Trig, "trigger_fov", "FOV", 20, 5, 80, 0, "triggerFov")
+S(Trig, "trigger_delay", "Delay", 0.03, 0, 0.2, 2, "triggerDelay")
+
+local AA = Tabs.Combat:AddLeftGroupbox("Anti Aim")
+T(AA, "aa_enable", "Anti Aim", false, "antiAim")
+S(AA, "aa_pitch", "Pitch", 0, -90, 90, 0, "aaPitch")
+S(AA, "aa_yaw", "Yaw", 0, -180, 180, 0, "aaYaw")
+
+local Orb = Tabs.Combat:AddRightGroupbox("Orbit")
+T(Orb, "orbit_enable", "Orbit Mode", false, "orbit")
+S(Orb, "orbit_speed", "Speed", 90, 10, 720, 0, "orbitSpeed")
+S(Orb, "orbit_radius", "Radius", 8, 1, 50, 0, "orbitRadius")
+S(Orb, "orbit_height", "Height", 0, 0, 100, 0, "orbitHeight")
+
+
+-- ===== RIOT =====
+local RiotB = Tabs.Riot:AddLeftGroupbox("Riot Bypass")
+T(RiotB, "riot_12", "Riot Bypass 1.2", false, "riotBypass12")
+T(RiotB, "riot_15", "Riot Bypass 1.5", false, "riotBypass15")
+T(RiotB, "riot_20", "Riot 2.0", false, "riotBypass20")
+S(RiotB, "riot_spin", "Spin Speed", 720, 0, 9999, 0, "riotSpin")
+S(RiotB, "riot_td", "Tracking Distance", 3, 1, 50, 0, "riotTrackDist")
+
+local RiotR = Tabs.Riot:AddRightGroupbox("Riot Abuser")
+S(RiotR, "riot_xz", "XZ Jitter", 30, 0, 120, 0, "riotXZJitter")
+S(RiotR, "riot_yj", "Y Jitter", 8, 0, 60, 0, "riotYJitter")
+S(RiotR, "riot_sp", "Spread Distance", 300, 0, 5000, 0, "riotSpread")
+T(RiotR, "riot_block", "Perfect Block", false, "riotPerfectBlock")
+
+-- ===== CHARACTER =====
+local Move = Tabs.Movement:AddLeftGroupbox("Movement")
+T(Move, "movement_fly", "Fly", false, "fly")
+S(Move, "movement_flyvalue", "Fly Speed", 50, 1, 2000, 0, "flySpeed")
+T(Move, "movement_noclip", "Noclip", false, "noclip")
+T(Move, "movement_velocity", "Velocity", false, "velocity")
+S(Move, "movement_velocityvalue", "Velocity Speed", 50, 1, 300, 0, "velocitySpeed")
+T(Move, "movement_speed", "WalkSpeed", false, "walkspeed")
+S(Move, "movement_speedvalue", "Speed Value", 24, 16, 200, 0, "walkspeedValue")
+T(Move, "movement_jump", "JumpPower", false, "jumppower")
+S(Move, "movement_jumpvalue", "Power", 50, 50, 300, 0, "jumppowerValue")
+T(Move, "movement_infinite_jump", "Infinite Jump", false, "infiniteJump")
+T(Move, "movement_double_jump", "Double Jump", false, "doubleJump")
+T(Move, "movement_bhop", "Bunny Hop", false, "bhop")
+T(Move, "movement_doublejump", "Double Jump", false, "doubleJump")
+T(Move, "movement_infjump", "Infinite Jump", false, "infJump")
+T(Move, "movement_autosprint", "Auto Sprint", false, "autoSprint")
+T(Move, "movement_glide", "Glide", false, "glide")
+S(Move, "movement_glidespeed", "Glide Speed", 280, 10, 500, 0, "glideSpeed")
+
+local Char = Tabs.Character:AddLeftGroupbox("Character")
+T(Char, "char_godmode", "God Mode", false, "godmode")
+T(Char, "char_third", "Third Person", false, "thirdPerson")
+S(Char, "char_thirddist", "TP Distance", 10, 4, 30, 0, "thirdDist")
+T(Char, "char_spinbot", "Spinbot", false, "spinbot")
+S(Char, "char_spinspeed", "Spinbot Speed", 100, 10, 200, 0, "spinbotSpeed")
+T(Char, "char_hitbox", "Hitbox Expander", false, "hitboxExp")
+S(Char, "char_hitboxsize", "Hitbox Size", 5, 1, 20, 1, "hitboxSize")
+
+
+-- ===== FAKE POSITION TAB =====
+local FP = Tabs.FakePosition:AddLeftGroupbox("Fake Position")
+T(FP, "fp_enable", "Enable Fake Position", false, "fakePos")
+T(FP, "fp_veldesync", "Velocity Desync", false, "velocityDesync")
+T(FP, "fp_oobfake", "Out of Border", false, "oobFake")
+S(FP, "fp_oobdist", "OOB Distance", 900, 50, 3000, 0, "oobFakeDist")
+T(FP, "fp_underground", "Underground", false, "walkUnderground")
+S(FP, "fp_y", "Underground / Y Depth", 8, 0.5, 80, 1, "fakePosY")
+T(FP, "fp_sky", "Sky High Fake", false, "fakePosSky")
+T(FP, "fp_random", "Random Offset", false, "fakePosRandom")
+FP:AddLabel("others see fake pos — YOU stay")
+
+local FP2 = Tabs.FakePosition:AddRightGroupbox("Panic / Safety")
+T(FP2, "fp_panic", "Panic V1", false, "fakePosPanic")
+T(FP2, "fp_panicv2", "Panic V2 (stronger)", false, "panicV2")
+T(FP2, "fp_panicv3", "Panic V3 (max desync)", false, "panicV3")
+S(FP2, "fp_panicxmin", "Panic X Min", 7, 1, 50, 1, "panicXMin")
+S(FP2, "fp_panicxmax", "Panic X Max", 7, 1, 50, 1, "panicXMax")
+S(FP2, "fp_panicy", "Panic Y Extra", 0, 0, 100, 0, "panicY")
+T(FP2, "fp_oob", "OOB Check (pull you back)", false, "oobCheck")
+FP2:AddLabel("Panic V3 = strongest multi-axis fake")
+
+local VoidG = Tabs.FakePosition:AddLeftGroupbox("Void")
+T(VoidG, "void_enable", "Void", false, "voidEnabled")
+VoidG:AddDropdown("void_mode", {
+    Text = "Void Mode", Default = 1,
+    Values = {"Unhittability", "Defend", "Attack", "Bait", "Extreme", "Random"},
+    Callback = function(v) cfg.voidMode = tostring(v) end,
+})
+VoidG:AddDropdown("void_dir", {
+    Text = "Void Direction", Default = 1,
+    Values = {"Random", "Forward", "Backward", "Left", "Right", "Up", "Down", "Camera"},
+    Callback = function(v) cfg.voidDirection = tostring(v) end,
+})
+S(VoidG, "void_x", "X Bound", 10000000, 0, 50000000, 0, "voidX")
+S(VoidG, "void_y", "Y Bound", 10000000, 0, 50000000, 0, "voidY")
+S(VoidG, "void_z", "Z Bound", 10000000, 0, 50000000, 0, "voidZ")
+VoidG:AddDropdown("void_pattern", {
+    Text = "Pattern", Default = 1, Values = {"random", "axis"},
+    Callback = function(v) cfg.voidPattern = tostring(v) end,
+})
+T(VoidG, "void_ax", "Axis X", false, "voidAxisX")
+T(VoidG, "void_ay", "Axis Y", false, "voidAxisY")
+T(VoidG, "void_az", "Axis Z", false, "voidAxisZ")
+T(VoidG, "void_smooth", "Smooth", false, "voidSmooth")
+
+local VoidS = Tabs.FakePosition:AddRightGroupbox("Void Spam")
+T(VoidS, "voidspam_en", "Void Spam", false, "voidSpamEnabled")
+S(VoidS, "voidspam_int", "Interval", 16, 1, 500, 0, "voidSpamInterval")
+S(VoidS, "voidspam_burst", "Burst", 5, 1, 20, 0, "voidSpamBurst")
+S(VoidS, "voidspam_xp", "XP", 10000000, 0, 50000000, 0, "voidSpamXp")
+S(VoidS, "voidspam_xm", "XM", 10000000, 0, 50000000, 0, "voidSpamXm")
+S(VoidS, "voidspam_yp", "YP", 10000000, 0, 50000000, 0, "voidSpamYp")
+S(VoidS, "voidspam_ym", "YM", 10000000, 0, 50000000, 0, "voidSpamYm")
+S(VoidS, "voidspam_zp", "ZP", 10000000, 0, 50000000, 0, "voidSpamZp")
+S(VoidS, "voidspam_zm", "ZM", 10000000, 0, 50000000, 0, "voidSpamZm")
+
+local EvG = Tabs.FakePosition:AddRightGroupbox("Evasion")
+T(EvG, "ev_enable", "Evasion", false, "evasion")
+S(EvG, "ev_power", "Power", 30, 1, 100, 0, "evasionPower")
+T(EvG, "ev_blink", "Blink", false, "evasionBlink")
+S(EvG, "ev_range", "Range", 80, 10, 300, 0, "evasionRange")
+S(EvG, "ev_speed", "Speed", 60, 10, 120, 0, "evasionSpeed")
+T(EvG, "ev_ghost", "Ghost", false, "evasionGhost")
+S(EvG, "ev_gap", "Gap", 150, 10, 500, 0, "evasionGap")
+
+-- ===== VISUALS =====
+local EspB = Tabs.Visuals:AddLeftGroupbox("ESP")
+T(EspB, "esp_enabled", "Enable ESP", false, "esp")
+T(EspB, "esp_chams", "Chams", false, "espChams")
+T(EspB, "esp_box", "Box", true, "espBox")
+T(EspB, "esp_name", "Name", true, "espName")
+T(EspB, "esp_dist", "Distance", true, "espDist")
+T(EspB, "esp_health", "Health", true, "espHealth")
+
+local World = Tabs.Visuals:AddLeftGroupbox("World")
+T(World, "world_fullbright", "Fullbright", false, "fullbright")
+T(World, "world_nofog", "No Fog", false, "noFog")
+
+local CrossB = Tabs.Visuals:AddRightGroupbox("Crosshair")
+T(CrossB, "crosshair_enabled", "Enable Crosshair", true, "crosshair")
+T(CrossB, "crosshair_outline", "Enable Outline", true, "crossOutline")
+T(CrossB, "crosshair_rainbow", "Rainbow", true, "crossRainbow")
+T(CrossB, "crosshair_text_on", "Enable Text", true, "crossTextOn")
+CrossB:AddInput("crosshair_text", {
+    Text = "Custom Text", Default = "early access script", Placeholder = "text under crosshair",
+    Callback = function(v) cfg.crossText = tostring(v or "early access scr
